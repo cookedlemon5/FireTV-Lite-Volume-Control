@@ -1,14 +1,14 @@
-# Fire TV Stick Lite / HD — Volume Control
+# Fire TV Stick Lite — Volume Control
 
-Add smooth, ad-free **1% software volume control** with an **Apple Liquid Glass–inspired HUD** to any **Amazon Fire TV Stick Lite or Fire TV Stick HD** (Fire OS 7 / Android 9+) by remapping the rarely used **Rewind (`<<`)** and **Fast Forward (`>>`)** remote buttons.
+Add smooth, ad-free **1% software volume control** with an **Apple Liquid Glass–inspired HUD** to the **Amazon Fire TV Stick Lite** (tested on **Fire OS 7.7.1.5**, with PCM audio) by remapping the rarely used **Rewind (`<<`)** and **Fast Forward (`>>`)** remote buttons.
 
-![Fire TV Stick Lite / HD Before and After Volume Control](assets/before-after.png)
+![Fire TV Stick Lite Before and After Volume Control](assets/before-after.png)
 
 ---
 
 ## Why This Exists
 
-The **Fire TV Stick Lite** and **Fire TV Stick HD** ship with an Alexa Voice Remote that has **no dedicated volume buttons and no IR blaster**. On top of that, Fire OS locks HDMI `STREAM_MUSIC` at a fixed `15/15` volume, so standard Android volume key events have no effect.
+The **Fire TV Stick Lite** ships with an Alexa Voice Remote Lite that has **no dedicated volume buttons**. The 2024 Fire TV Stick HD ships with a different remote that includes volume buttons. On top of that, Fire OS locks HDMI `STREAM_MUSIC` at a fixed `15/15` volume, so standard Android volume key events have no effect.
 
 This lightweight (~25 KB), 100% open-source Android app solves that cleanly with **zero ads, zero trackers, and zero subscriptions**:
 
@@ -16,7 +16,7 @@ This lightweight (~25 KB), 100% open-source Android app solves that cleanly with
 - **Press-and-Hold Auto-Repeat:** Hold `>>` or `<<` for ~320 ms to ramp volume smoothly and continuously (every 65 ms) without tapping repeatedly.
 - **Apple Liquid Glass HUD:** Custom Canvas-rendered translucent smoked-ice glass capsule with upper specular sheen, angled refractive rim highlight, dynamic SF Symbols–style speaker icon (1/2/3 sound waves + mute slash), luminous pearlescent slider, and spring-in / fade-out animations.
 - **System-Wide Audio Attenuation:** Uses Android 9's native `DynamicsProcessing` audio engine on **Audio Session 0** with a smooth logarithmic dB curve (`40 * log10(v / 100)`).
-- **Works Everywhere (Including Apple TV, Netflix & Prime Video):** Switching Fire TV's Surround Sound output to **PCM** routes Dolby/AC3 apps through the PCM mixer so volume control works across every streaming app.
+- **PCM required:** Set Surround Sound to **PCM** so the app can adjust the Fire TV’s audio. Dolby/AC3 passthrough bypasses the mixer and is not supported. This adjusts software audio, not the TV or soundbar’s hardware volume.
 - **Survives Reboots:** Runs as a lightweight Android `AccessibilityService` that automatically starts when your Fire TV Stick boots.
 
 ---
@@ -25,9 +25,9 @@ This lightweight (~25 KB), 100% open-source Android app solves that cleanly with
 
 | Requirement | Details |
 | :--- | :--- |
-| **Devices** | Fire TV Stick Lite, Fire TV Stick HD (3rd Gen / AFTSS), and other Fire OS 7+ devices |
-| **OS Version** | **Fire OS 7** (Android 9 / API 28) or higher (`DynamicsProcessing` requires API 28+) |
-| **Audio Output** | **PCM** (configured automatically by the setup script or via Fire TV Settings) |
+| **Tested device** | Fire TV Stick Lite |
+| **Tested firmware** | Fire OS 7.7.1.5. Other firmware versions and models are not verified. |
+| **Audio output** | **PCM is required.** The setup script switches Surround Sound to PCM automatically; Dolby/AC3 passthrough is unavailable in this mode. |
 | **Permissions** | `MODIFY_AUDIO_SETTINGS`, `BIND_ACCESSIBILITY_SERVICE` (no internet permission, no ads) |
 
 ---
@@ -37,7 +37,7 @@ This lightweight (~25 KB), 100% open-source Android app solves that cleanly with
 ### Step 1: Enable ADB Debugging on Your Fire TV Stick
 
 1. On your Fire TV home screen, open **Settings → My Fire TV → About**.
-2. Select your device name (e.g., **Fire TV Stick HD**) and press the center **Select** button **7 times** until you see *"No need, you are already a developer."*
+2. Select your device name (e.g., **Fire TV Stick Lite**) and press the center **Select** button **7 times** until you see *"No need, you are already a developer."*
 3. Press **Back**, open **Developer Options**, and turn **ADB Debugging → ON** (and **Apps from Unknown Sources → ON** if shown).
 4. Find your Fire TV's IP address in **Settings → My Fire TV → About → Network** (e.g., `192.168.1.45`).
 5. Make sure your computer and Fire TV Stick are on the **same Wi-Fi network**.
@@ -95,7 +95,7 @@ adb -s <FIRE_TV_IP>:5555 install -r releases/FireTVVolumeRemapper-v1.0.apk
 adb -s <FIRE_TV_IP>:5555 shell settings put secure enabled_accessibility_services com.firetv.volumeremapper/com.firetv.volumeremapper.VolumeAccessibilityService
 adb -s <FIRE_TV_IP>:5555 shell settings put secure accessibility_enabled 1
 
-# 4. Switch Surround Sound output to PCM (required for Apple TV, Netflix, Prime Video)
+# 4. Switch Surround Sound output to PCM (required for software volume control)
 adb -s <FIRE_TV_IP>:5555 shell settings put global encoded_surround_output 1
 adb -s <FIRE_TV_IP>:5555 shell settings put secure amazon_settings_audio_format_compressed_pref 0
 ```
@@ -123,8 +123,8 @@ You can also open **Volume Remapper** from **My Apps & Channels** on your Fire T
    Registers an Android `AccessibilityService` with `FLAG_REQUEST_FILTER_KEY_EVENTS` to intercept `KEYCODE_MEDIA_FAST_FORWARD` (`90`) and `KEYCODE_MEDIA_REWIND` (`89`) before foreground apps receive them. Because Fire TV remotes do not emit native OS key-repeat events for media keys, the service manages its own `Handler` timer (`320 ms` initial delay, `65 ms` repeat interval) cleanly from `ACTION_DOWN` to `ACTION_UP`.
 2. **Global Software Volume (`DynamicsProcessing`):**
    Attaches Android 9's `android.media.audiofx.DynamicsProcessing` to **Audio Session `0`** (global output mix) and adjusts stereo input gain using a perceptual logarithmic dB curve (`0 dB` at 100%, `-100 dB` at 0%).
-3. **Why PCM Mode Is Needed for Apple TV / Dolby Apps:**
-   When Fire TV Surround Sound is set to *Best Available*, apps like **Apple TV**, **Netflix**, and **Prime Video** open a **Direct** HDMI passthrough thread (`AUDIO_FORMAT_AC3` / `E_AC3`) that bypasses Android's PCM mixer. Switching Surround Sound to **PCM** (`Settings → Display & Sounds → Audio → Surround Sound → PCM`) decodes audio to stereo PCM on the Fire TV Stick so `DynamicsProcessing` controls volume universally.
+3. **Why PCM Is Required:**
+   When Fire TV Surround Sound is set to *Best Available*, apps can open a **Direct** HDMI passthrough thread (`AUDIO_FORMAT_AC3` / `E_AC3`) that bypasses Android's PCM mixer. Switching Surround Sound to **PCM** (`Settings → Display & Sounds → Audio → Surround Sound → PCM`) decodes audio to stereo PCM on the Fire TV Stick so `DynamicsProcessing` can adjust the audio in that mixer.
 4. **Apple Liquid Glass Overlay (`LiquidGlassVolumeView.java`):**
    Renders a `TYPE_ACCESSIBILITY_OVERLAY` window (no `SYSTEM_ALERT_WINDOW` prompt needed) using a custom Android `Canvas` view with multi-stop translucent gradients, clipped top specular reflection, diagonal glass rim highlight, dynamic speaker waves, and `ValueAnimator` progress interpolation.
 
