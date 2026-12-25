@@ -16,7 +16,7 @@ jobs:
           assert s.count(mark) == 1, mark
           s = s.replace(mark, '''    static VolumeAccessibilityService me;
               { me = this; }
-              void toggleMute() {
+              void liveToggle() {
                   if (currentVolume > 0) {
                       lastNonZeroVolume = currentVolume;
                       setVolume(0, true, true);
@@ -31,7 +31,7 @@ jobs:
           s = open(a).read()
           hook = '''
                   if (VolumeAccessibilityService.me != null) {
-                      VolumeAccessibilityService.me.toggleMute();
+                      VolumeAccessibilityService.me.liveToggle();
                       finish();
                   }'''
           s, n = re.subn(r'super\.onResume\(\);', lambda m: m.group(0) + hook, s)
