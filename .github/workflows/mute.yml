@@ -33,7 +33,7 @@ jobs:
           add('        activeHoldKeyCode = keyCode;\n', '''        wasMuted = currentVolume == 0;
                   restoreVolume = currentVolume > 0 ? currentVolume : lastNonZeroVolume;
           ''', True)
-          add('handler.postDelayed(holdRepeatRunnable, INITIAL_HOLD_DELAY_MS);', '\n        handler.postDelayed(longPress, 2000L);')
+          add('handler.postDelayed(holdRepeatRunnable, INITIAL_HOLD_DELAY_MS);', '\n        handler.postDelayed(longPress, 1000L);')
           add('private void stopHoldRepeat() {', '\n        handler.removeCallbacks(longPress);')
           open(f, 'w').write(s)
           EOF
