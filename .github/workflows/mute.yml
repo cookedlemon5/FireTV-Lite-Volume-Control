@@ -8,7 +8,7 @@ jobs:
       - name: patch
         run: |
           python3 - <<'EOF'
-          import glob
+          import glob, re
           f = glob.glob('app/**/VolumeAccessibilityService.java', recursive=True)[0]
           s = open(f).read()
 
@@ -35,6 +35,24 @@ jobs:
           ''', True)
           add('handler.postDelayed(holdRepeatRunnable, INITIAL_HOLD_DELAY_MS);', '\n        handler.postDelayed(longPress, 1000L);')
           add('private void stopHoldRepeat() {', '\n        handler.removeCallbacks(longPress);')
+
+          # Live TV / Guide button = mute / unmute
+          m = re.search(r'boolean\s+onKeyEvent\s*\(\s*KeyEvent\s+(\w+)\s*\)\s*\{', s)
+          assert m, 'onKeyEvent'
+          live = '''
+                  if (EV.getKeyCode() == KeyEvent.KEYCODE_TV || EV.getKeyCode() == KeyEvent.KEYCODE_GUIDE) {
+                      if (EV.getAction() == KeyEvent.ACTION_DOWN && EV.getRepeatCount() == 0) {
+                          if (currentVolume > 0) {
+                              lastNonZeroVolume = currentVolume;
+                              setVolume(0, true, true);
+                          } else {
+                              setVolume(lastNonZeroVolume, true, true);
+                          }
+                      }
+                      return true;
+                  }
+          '''.replace('EV', m.group(1))
+          s = s[:m.end()] + live + s[m.end():]
           open(f, 'w').write(s)
           EOF
       - name: apk
