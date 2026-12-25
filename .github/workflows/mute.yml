@@ -29,12 +29,20 @@ jobs:
 
           a = glob.glob('app/**/MainActivity.java', recursive=True)[0]
           s = open(a).read()
-          s, n = re.subn(r'super\.onCreate\(\w+\);', lambda m: m.group(0) + '''
+          hook = '''
                   if (VolumeAccessibilityService.me != null) {
                       VolumeAccessibilityService.me.toggleMute();
                       finish();
-                  }''', s)
-          assert n == 1, 'onCreate'
+                  }'''
+          s, n = re.subn(r'super\.onResume\(\);', lambda m: m.group(0) + hook, s)
+          if n == 0:
+              i = s.rindex('}')
+              s = s[:i] + '''
+              @Override
+              protected void onResume() {
+                  super.onResume();''' + hook + '''
+              }
+          ''' + s[i:]
           open(a, 'w').write(s)
 
           x = glob.glob('app/**/AndroidManifest.xml', recursive=True)[0]
@@ -64,4 +72,3 @@ jobs:
         with:
           name: volume-mute
           path: volume-mute.apk
-          
