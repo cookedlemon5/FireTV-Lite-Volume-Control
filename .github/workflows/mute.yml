@@ -12,48 +12,37 @@ jobs:
           f = glob.glob('app/**/VolumeAccessibilityService.java', recursive=True)[0]
           s = open(f).read()
 
-          def add(mark, new, before=False):
-              global s
-              assert s.count(mark) == 1, mark
-              s = s.replace(mark, new + mark if before else mark + new)
-
-          add('    private final Runnable hideOverlayRunnable', '''    private int restoreVolume = 100;
-              private boolean wasMuted = false;
-              private final Runnable longPress = () -> {
-                  int key = activeHoldKeyCode;
-                  stopHoldRepeat();
-                  if (key == KeyEvent.KEYCODE_MEDIA_REWIND) {
-                      lastNonZeroVolume = restoreVolume;
+          mark = '    private final Runnable hideOverlayRunnable'
+          assert s.count(mark) == 1, mark
+          s = s.replace(mark, '''    static VolumeAccessibilityService me;
+              { me = this; }
+              void toggleMute() {
+                  if (currentVolume > 0) {
+                      lastNonZeroVolume = currentVolume;
                       setVolume(0, true, true);
-                  } else if (key == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD && wasMuted) {
-                      setVolume(restoreVolume, true, true);
+                  } else {
+                      setVolume(lastNonZeroVolume, true, true);
                   }
-              };
-          ''', True)
-          add('        activeHoldKeyCode = keyCode;\n', '''        wasMuted = currentVolume == 0;
-                  restoreVolume = currentVolume > 0 ? currentVolume : lastNonZeroVolume;
-          ''', True)
-          add('handler.postDelayed(holdRepeatRunnable, INITIAL_HOLD_DELAY_MS);', '\n        handler.postDelayed(longPress, 1000L);')
-          add('private void stopHoldRepeat() {', '\n        handler.removeCallbacks(longPress);')
-
-          # Live TV / Guide button = mute / unmute
-          m = re.search(r'boolean\s+onKeyEvent\s*\(\s*KeyEvent\s+(\w+)\s*\)\s*\{', s)
-          assert m, 'onKeyEvent'
-          live = '''
-                  if (EV.getKeyCode() == KeyEvent.KEYCODE_TV || EV.getKeyCode() == KeyEvent.KEYCODE_GUIDE) {
-                      if (EV.getAction() == KeyEvent.ACTION_DOWN && EV.getRepeatCount() == 0) {
-                          if (currentVolume > 0) {
-                              lastNonZeroVolume = currentVolume;
-                              setVolume(0, true, true);
-                          } else {
-                              setVolume(lastNonZeroVolume, true, true);
-                          }
-                      }
-                      return true;
-                  }
-          '''.replace('EV', m.group(1))
-          s = s[:m.end()] + live + s[m.end():]
+              }
+          ''' + mark)
           open(f, 'w').write(s)
+
+          a = glob.glob('app/**/MainActivity.java', recursive=True)[0]
+          s = open(a).read()
+          s, n = re.subn(r'super\.onCreate\(\w+\);', lambda m: m.group(0) + '''
+                  if (VolumeAccessibilityService.me != null) {
+                      VolumeAccessibilityService.me.toggleMute();
+                      finish();
+                  }''', s)
+          assert n == 1, 'onCreate'
+          open(a, 'w').write(s)
+
+          x = glob.glob('app/**/AndroidManifest.xml', recursive=True)[0]
+          s = open(x).read()
+          t = re.search(r'<activity\b[^>]*>', s)
+          if t and 'android:theme' not in t.group(0):
+              s = s.replace('<activity', '<activity android:theme="@android:style/Theme.Translucent.NoTitleBar"', 1)
+          open(x, 'w').write(s)
           EOF
       - name: apk
         run: |
@@ -75,3 +64,4 @@ jobs:
         with:
           name: volume-mute
           path: volume-mute.apk
+          
