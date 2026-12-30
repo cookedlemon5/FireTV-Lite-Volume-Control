@@ -1,0 +1,14 @@
+name: Build APK
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-28" "build-tools;34.0.0"
+          ANDROID_JAR=$ANDROID_HOME/platforms/android-28/android.jar BUILD_TOOLS_DIR=$ANDROID_HOME/build-tools/34.0.0 bash scripts/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: apk
+          path: build/FireTVVolumeRemapper.apk
